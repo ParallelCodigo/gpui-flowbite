@@ -129,6 +129,20 @@ impl Scale {
         let count = ((value - self.start) / self.step).round();
         (self.start + count * self.step).clamp(self.start, self.end)
     }
+    // The upper endpoint is a valid stop even if the last interval is shorter
+    // than one step. Count backwards from that stop, never from an off-grid value.
+    fn decrease(self, value: f64, ticks: u8) -> f64 {
+        let offset = (value - self.start) / self.step;
+        let rounded = offset.round();
+        let tick =
+            if value == self.end && (offset - rounded).abs() > f64::EPSILON * offset.abs() * 4. {
+                offset.ceil()
+            } else {
+                rounded
+            };
+        self.snap(self.start + (tick - f64::from(ticks)) * self.step)
+    }
+
     fn at(self, px_x: Pixels, b: Bounds<Pixels>) -> f64 {
         let fraction = f64::from((px_x - b.left()) / b.size.width.max(px(1.))).clamp(0., 1.);
         self.snap(self.start + fraction * (self.end - self.start))
@@ -264,12 +278,12 @@ impl RenderOnce for Range {
                 })
                 .on_key_down(move |ev, w, cx| {
                     let v = match ev.keystroke.key.as_str() {
-                        "left" | "down" => value - scale.step,
+                        "left" | "down" => scale.decrease(value, 1),
                         "right" | "up" => value + scale.step,
                         "home" => scale.start,
                         "end" => scale.end,
                         "pageup" => value + 10. * scale.step,
-                        "pagedown" => value - 10. * scale.step,
+                        "pagedown" => scale.decrease(value, 10),
                         _ => return,
                     };
                     cx.stop_propagation();
@@ -279,7 +293,7 @@ impl RenderOnce for Range {
                     inc(&scale.snap(value + scale.step), w, cx)
                 })
                 .on_a11y_action(AccessibleAction::Decrement, move |_, w, cx| {
-                    dec(&scale.snap(value - scale.step), w, cx)
+                    dec(&scale.decrease(value, 1), w, cx)
                 });
             // Listen at the window after a press so dragging beyond the track reaches either endpoint.
             line = line.child(

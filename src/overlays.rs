@@ -38,7 +38,8 @@ impl Layer {
             let root = cx.focus_handle().tab_stop(true);
             let previous = w.focused(cx);
             let first = root.clone();
-            w.on_next_frame(move |w, cx| {
+            // Focus immediately after mounting so the first Escape reaches the panel.
+            w.defer(cx, move |w, cx| {
                 if first.is_rendered(w) {
                     w.focus(&first, cx);
                 }

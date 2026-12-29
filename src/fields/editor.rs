@@ -620,3 +620,68 @@ impl EntityInputHandler for Editor {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{InputField, NumberInput, PhoneInput};
+    use gpui::{AppContext, TestAppContext};
+
+    #[gpui::test]
+    fn ime_replaces_composition_using_utf16(cx: &mut TestAppContext) {
+        cx.add_empty_window().update(|w, cx| {
+            let field = InputField::new("input", "Input", "A😀Z")
+                .on_change(|_, _, _| {})
+                .0;
+            let ed = cx.new(|cx| Editor::new(&field, w, cx));
+            ed.update(cx, |e, cx| {
+                e.sync(&field);
+                e.replace_and_mark_text_in_range(Some(1..3), "に", Some(1..1), w, cx);
+                assert_eq!(e.text.as_ref(), "AにZ");
+                assert_eq!(e.marked_text_range(w, cx), Some(1..2));
+                e.replace_text_in_range(None, "日本", w, cx);
+                assert_eq!(e.text.as_ref(), "A日本Z");
+                assert_eq!(e.selected_text_range(false, w, cx).unwrap().range, 3..3);
+                assert!(e.marked.is_none());
+            });
+        });
+    }
+
+    #[gpui::test]
+    fn decimal_stepping_and_commit(cx: &mut TestAppContext) {
+        cx.add_empty_window().update(|w, cx| {
+            let field = NumberInput::new("input", "Price", "0.2")
+                .step(0.1)
+                .limits(0., 1.)
+                .on_change(|_, _, _| {})
+                .0;
+            let ed = cx.new(|cx| Editor::new(&field, w, cx));
+            ed.update(cx, |e, cx| {
+                e.sync(&field);
+                e.step(1., w, cx);
+                assert_eq!(e.text.as_ref(), "0.3");
+                e.replace_text_in_range(Some(0..3), "99", w, cx);
+                e.commit_number(w, cx);
+                assert_eq!(e.text.as_ref(), "1");
+                e.replace_text_in_range(None, "..", w, cx);
+                assert_eq!(e.text.as_ref(), "1");
+            });
+        });
+    }
+
+    #[gpui::test]
+    fn phone_rejects_letters_and_accepts_formatting(cx: &mut TestAppContext) {
+        cx.add_empty_window().update(|w, cx| {
+            let field = PhoneInput::new("input", "Phone", "")
+                .on_change(|_, _, _| {})
+                .0;
+            let ed = cx.new(|cx| Editor::new(&field, w, cx));
+            ed.update(cx, |e, cx| {
+                e.sync(&field);
+                e.replace_text_in_range(None, "+1 (555) 010-1000", w, cx);
+                e.replace_text_in_range(None, "abc", w, cx);
+                assert_eq!(e.text.as_ref(), "+1 (555) 010-1000");
+            });
+        });
+    }
+}

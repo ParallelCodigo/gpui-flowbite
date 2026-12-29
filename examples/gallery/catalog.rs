@@ -535,3 +535,61 @@ impl Gallery {
         .detach();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::{TestAppContext, size};
+
+    // Exercise the same hierarchy as the shipped example, including the responsive layout.
+    #[gpui::test]
+    fn render_all_pages(cx: &mut TestAppContext) {
+        let (view, cx) = cx.add_window_view(|w, cx| {
+            let mut view = Gallery::new(w, cx);
+            view.motion = false;
+            view.more.copied = true;
+            view
+        });
+        for (width, theme) in [(1024., Theme::light()), (560., Theme::dark())] {
+            cx.simulate_resize(size(px(width), px(820.)));
+            cx.update(|_, cx| theme.install(cx));
+            for tab in 0..6 {
+                view.update(cx, |v, cx| v.select_tab(tab, cx));
+                cx.run_until_parked();
+                assert_eq!(view.read_with(cx, |v, _| v.tab), tab);
+                #[cfg(debug_assertions)]
+                assert!(
+                    cx.debug_bounds(
+                        [
+                            "gallery-0",
+                            "gallery-1",
+                            "gallery-2",
+                            "gallery-3",
+                            "gallery-4",
+                            "gallery-5"
+                        ][tab]
+                    )
+                    .is_some()
+                );
+            }
+        }
+    }
+
+    #[gpui::test]
+    fn escape_closes_dialog_and_drawer(cx: &mut TestAppContext) {
+        let (view, cx) = cx.add_window_view(|w, cx| {
+            let mut view = Gallery::new(w, cx);
+            view.tab = 2;
+            view
+        });
+        for layer in [Layer::Dialog, Layer::Drawer] {
+            view.update(cx, |v, cx| {
+                v.more.layer = Some(layer);
+                cx.notify()
+            });
+            cx.run_until_parked();
+            cx.simulate_keystrokes("escape");
+            assert!(view.read_with(cx, |v, _| v.more.layer.is_none()));
+        }
+    }
+}

@@ -83,3 +83,6 @@ pub use surfaces::{
     Timeline, Toast,
 };
 pub use theme::{Swatch, Theme, Tone};
+
+#[cfg(test)]
+mod tests;

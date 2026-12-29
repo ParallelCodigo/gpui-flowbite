@@ -7,14 +7,14 @@ A native Rust component library for [GPUI 0.3](https://docs.rs/gpui/0.3.0/gpui/)
 | Version | Components | Installation |
 | --- | ---: | --- |
 | [0.1.0](https://github.com/ParallelCodigo/gpui-flowbite/tree/61fbbd38c83f95160a514f6a8a9215a055e00106) | 18 | [crates.io](https://crates.io/crates/gpui-flowbite/0.1.0) with `gpui-flowbite = "=0.1.0"` |
-| 0.2.0 | 55 | `gpui-flowbite = "0.2.0"` with optional local video playback. |
+| 0.2.1 | 55 | `gpui-flowbite = "0.2.1"` with optional local video playback. |
 
 To use the registry release, add these dependencies to your Cargo manifest.
 
 ```toml
 [dependencies]
 gpui = "0.3.0"
-gpui-flowbite = "0.2.0"
+gpui-flowbite = "0.2.1"
 ```
 
 For a local checkout beside your app, use `gpui-flowbite = { path = "../gpui-flowbite" }`. An existing GPUI app can keep its platform setup. For a standalone desktop app, see the [gallery entry point](examples/gallery.rs) and the `gpui_platform` dev dependency in [Cargo.toml](Cargo.toml).
@@ -118,6 +118,20 @@ cargo run --locked --example gallery --features video
 ```
 
 Choose **Media → Open video**. The gallery opens the file on a background executor and pauses playback when you leave the tab. Codec availability depends on the platform. Windows can use Media Foundation. Additional formats may require an installed FFmpeg executable. Building this feature on x86-64 can require NASM, and Linux audio output requires ALSA development headers.
+
+## Tests
+
+Run `cargo test --locked` for the default suite. It uses GPUI test windows for pointer events, keyboard navigation, text composition, mocked file selection, both gallery layouts and dialog dismissal. Run in debug mode to exercise tests that locate controls using GPUI debug selectors.
+
+`cargo test --locked --all-features` also checks media error handling. To run the playback check, set `GPUI_FLOWBITE_VIDEO_FIXTURE` to the absolute path of a seekable local video at least two seconds long. The following example creates a silent test clip from the repository root on Linux.
+
+```sh
+ffmpeg -f lavfi -i testsrc2=size=96x64:rate=12:duration=3 -c:v libx264 -pix_fmt yuv420p -g 12 clip.mp4
+export GPUI_FLOWBITE_VIDEO_FIXTURE="$PWD/clip.mp4"
+cargo test --locked --all-features -- --include-ignored
+```
+
+The tests check behavior in a simulated window. Check native file dialogs, display scaling, GPU output and audio devices on your target desktop before shipping an app.
 
 ## Themes and customization
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1 — 2026-12-28
+
+- Fixed initial focus in modals and drawers so Escape works immediately after opening.
+- Fixed slider decrements from a maximum that falls between regular steps. Arrow keys, Page Down and accessibility actions now preserve the last reachable tick.
+- Added GPUI interaction tests and gallery rendering checks, including date limits, keyboard menus, clipboard and file selection, Unicode editing and text composition.
+- Added an optional local video playback test and documented how to run it with a generated clip.
+
 ## 0.2.0 — 2026-12-28
 
 - Added 37 component types, bringing the catalog to 55. The existing 18 components remain available.

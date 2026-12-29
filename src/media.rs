@@ -378,3 +378,53 @@ impl Render for VideoPlayer {
             .on_action(cx.listener(|this, action: &VideoAction, _, cx| this.apply(*action, cx)))
     }
 }
+
+#[cfg(all(test, feature = "video"))]
+mod tests {
+    use super::*;
+    use gpui::TestAppContext;
+    use std::time::Instant;
+
+    #[test]
+    fn missing_media_returns_error() {
+        assert!(VideoPlayer::open("missing-test-video.invalid").is_err());
+    }
+
+    // Decoding is asynchronous. Wait for a real decoded frame before testing the transport.
+    #[gpui::test]
+    #[ignore = "set GPUI_FLOWBITE_VIDEO_FIXTURE to a seekable video at least two seconds long"]
+    fn local_playback(cx: &mut TestAppContext) {
+        let path = std::env::var_os("GPUI_FLOWBITE_VIDEO_FIXTURE").unwrap();
+        let player = VideoPlayer::open(path).unwrap();
+        let (view, cx) = cx.add_window_view(move |_, _| player);
+        view.update(cx, |v, cx| {
+            v.apply(VideoAction::Mute(true), cx);
+            assert!(v.player.is_muted());
+            v.apply(VideoAction::Play, cx);
+        });
+        let start = Instant::now();
+        loop {
+            std::thread::sleep(Duration::from_millis(40));
+            view.update(cx, |_, cx| cx.notify());
+            cx.run_until_parked();
+            if view.read_with(cx, |v, _| {
+                v.frame
+                    .as_ref()
+                    .is_some_and(|(pts, _)| *pts > Duration::ZERO)
+            }) {
+                break;
+            }
+            assert!(
+                start.elapsed() < Duration::from_secs(8),
+                "no advancing video frame"
+            );
+        }
+        view.update(cx, |v, cx| {
+            v.apply(VideoAction::Pause, cx);
+            v.apply(VideoAction::Seek(Duration::from_secs(1)), cx);
+            assert!(
+                v.player.position().abs_diff(Duration::from_secs(1)) < Duration::from_millis(100)
+            );
+        });
+    }
+}

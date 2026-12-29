@@ -403,7 +403,7 @@ impl Render for Gallery {
                             )),
                         ),
                     )
-                    .child(body)
+                    .child(body.debug_selector(|| format!("gallery-{}", self.tab)))
                     .child(
                         row()
                             .text_color(rgb(t.muted))
