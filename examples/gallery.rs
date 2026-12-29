@@ -9,6 +9,9 @@ use gpui_flowbite::{
     Theme, Toggle, Tone,
 };
 
+#[path = "gallery/catalog.rs"]
+mod catalog;
+
 actions!(gallery, [Next, Previous]);
 
 struct Gallery {
@@ -23,6 +26,7 @@ struct Gallery {
     rating: u8,
     page: usize,
     expanded: bool,
+    more: catalog::Demo,
 }
 
 fn row() -> Div {
@@ -38,6 +42,18 @@ fn panel(title: &'static str) -> Card {
             .font_weight(FontWeight::SEMIBOLD)
             .child(title),
     )
+}
+
+fn columns(wide: bool, left: impl IntoElement, right: impl IntoElement) -> Div {
+    if wide {
+        div()
+            .flex()
+            .gap(px(18.))
+            .child(column().flex_1().child(left))
+            .child(column().flex_1().child(right))
+    } else {
+        column().child(left).child(right)
+    }
 }
 
 impl Gallery {
@@ -56,6 +72,7 @@ impl Gallery {
             rating: 4,
             page: 1,
             expanded: true,
+            more: catalog::Demo::new(),
         }
     }
 
@@ -187,15 +204,7 @@ impl Gallery {
             column().child(progress).child(status),
             column().child(options).child(feedback),
         );
-        let grid = if wide {
-            div()
-                .flex()
-                .gap(px(18.))
-                .child(left.flex_1())
-                .child(right.flex_1())
-        } else {
-            column().child(left).child(right)
-        };
+        let grid = columns(wide, left, right);
         let mut panel = column().child(grid);
         if self.show_alert {
             let done = self.progress == 100;
@@ -232,28 +241,65 @@ impl Gallery {
 
     fn data(&self, cx: &mut Context<Self>) -> Div {
         let rows = [
-            ("Button", "Controls"),
-            ("Checkbox", "Controls"),
-            ("Radio", "Controls"),
-            ("Toggle", "Controls"),
+            ("Accordion", "Navigation"),
             ("Alert", "Feedback"),
-            ("Progress", "Feedback"),
-            ("Spinner", "Feedback"),
             ("Avatar", "Display"),
             ("Badge", "Display"),
-            ("Card", "Display"),
-            ("Kbd", "Display"),
-            ("Skeleton", "Display"),
-            ("Accordion", "Navigation"),
+            ("Banner", "Feedback"),
+            ("BottomNavigation", "Navigation"),
             ("Breadcrumb", "Navigation"),
+            ("Button", "Actions"),
+            ("ButtonGroup", "Navigation"),
+            ("Card", "Display"),
+            ("Carousel", "Navigation"),
+            ("ChatBubble", "Display"),
+            ("Checkbox", "Forms"),
+            ("Clipboard", "Actions"),
+            ("Datepicker", "Data"),
+            ("DeviceMockup", "Display"),
+            ("Drawer", "Overlays"),
+            ("Dropdown", "Actions"),
+            ("FileInput", "Forms"),
+            ("FloatingLabel", "Forms"),
+            ("Footer", "Display"),
+            ("Gallery", "Display"),
+            ("Indicator", "Feedback"),
+            ("InputField", "Forms"),
+            ("Jumbotron", "Display"),
+            ("Kbd", "Display"),
+            ("ListGroup", "Navigation"),
+            ("MegaMenu", "Actions"),
+            ("Modal", "Overlays"),
+            ("Navbar", "Navigation"),
+            ("NumberInput", "Forms"),
             ("Pagination", "Navigation"),
-            ("Tabs", "Navigation"),
+            ("PhoneInput", "Forms"),
+            ("Popover", "Overlays"),
+            ("Progress", "Feedback"),
+            ("QrCode", "Media"),
+            ("Radio", "Forms"),
+            ("Range", "Forms"),
             ("Rating", "Data"),
+            ("SearchInput", "Forms"),
+            ("Select", "Forms"),
+            ("Sidebar", "Navigation"),
+            ("Skeleton", "Display"),
+            ("SpeedDial", "Actions"),
+            ("Spinner", "Feedback"),
+            ("Stepper", "Navigation"),
             ("Table", "Data"),
+            ("Tabs", "Navigation"),
+            ("Textarea", "Forms"),
+            ("Timeline", "Display"),
+            ("Timepicker", "Forms"),
+            ("Toast", "Feedback"),
+            ("Toggle", "Forms"),
+            ("Tooltip", "Overlays"),
+            ("Video", "Media"),
         ];
         let mut table =
             Table::new("components", ["Component", "Category", "Availability"]).striped();
-        const PER_PAGE: usize = 5;
+        const PER_PAGE: usize = 10;
         for &(name, group) in rows.iter().skip((self.page - 1) * PER_PAGE).take(PER_PAGE) {
             table = table.row([
                 name.into_any_element(),
@@ -267,7 +313,7 @@ impl Gallery {
         }
         column().child(Breadcrumb::new("location", ["Overview".to_owned(), "Component index".to_owned(), format!("Page {}", self.page)])
             .on_navigate(cx.listener(|this, index: &usize, _, cx| {
-                this.tab = *index;
+                this.tab = if *index == 0 { 0 } else { 5 };
                 this.page = 1;
                 cx.notify();
             })))
@@ -285,10 +331,13 @@ impl Render for Gallery {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = Theme::current(cx);
         let wide = window.viewport_size().width >= px(820.);
-        let body = if self.tab == 0 {
-            self.controls(wide, t, cx)
-        } else {
-            self.data(cx)
+        let body = match self.tab {
+            0 => self.controls(wide, t, cx),
+            1 => self.forms(wide, cx),
+            2 => self.navigation(wide, cx),
+            3 => self.messages(wide, cx),
+            4 => self.media(wide, t, cx),
+            _ => self.data(cx),
         };
         div()
             .id("gallery")
@@ -334,11 +383,24 @@ impl Render for Gallery {
                             )),
                     )
                     .child(
-                        Tabs::new("tabs", ["Overview", "Component index"], self.tab).on_change(
-                            cx.listener(|this, tab: &usize, _, cx| {
-                                this.tab = *tab;
-                                cx.notify();
-                            }),
+                        div().id("tab-strip").overflow_x_scroll().child(
+                            Tabs::new(
+                                "tabs",
+                                [
+                                    "Overview",
+                                    "Forms",
+                                    "Navigation",
+                                    "Feedback",
+                                    "Media",
+                                    "Index",
+                                ],
+                                self.tab,
+                            )
+                            .on_change(cx.listener(
+                                |this, tab: &usize, _, cx| {
+                                    this.select_tab(*tab, cx);
+                                },
+                            )),
                         ),
                     )
                     .child(body)
@@ -352,6 +414,7 @@ impl Render for Gallery {
                             .child("Activate"),
                     ),
             )
+            .children(self.layers(cx))
     }
 }
 

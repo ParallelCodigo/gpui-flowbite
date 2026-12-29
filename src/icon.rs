@@ -38,6 +38,18 @@ pub enum Icon {
     Ring,
     /// A small right arrow.
     Arrow,
+    /// Copy a value.
+    Copy,
+    /// Open a search field.
+    Search,
+    /// Choose a local file.
+    Upload,
+    /// Play media.
+    Play,
+    /// Pause media.
+    Pause,
+    /// Show a list of actions.
+    Menu,
 }
 
 // Build each complete SVG at compile time. GPUI caches the raster by the bytes' hash.
@@ -77,6 +89,12 @@ impl Icon {
             }
             Self::Ring => stroke!("M21 12a9 9 0 1 1-9-9"),
             Self::Arrow => stroke!("M3 12h17m-7-7 7 7-7 7"),
+            Self::Copy => stroke!("M8 8h12v13H8zM4 16H3V3h12v1"),
+            Self::Search => stroke!("M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6"),
+            Self::Upload => stroke!("M12 16V3M6 9l6-6 6 6M4 15v5h16v-5"),
+            Self::Play => stroke!("M6 3v18l14-9z"),
+            Self::Pause => stroke!("M8 4v16M16 4v16"),
+            Self::Menu => stroke!("M4 6h16M4 12h16M4 18h16"),
         };
         svg().data(data.as_bytes()).size(px(pixels)).flex_none()
     }
