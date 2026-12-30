@@ -1157,7 +1157,11 @@ impl Studio {
             }
             C::QrCode => stack()
                 .items_center()
-                .child(QrCode::new("qr", "gpui-flowbite on GitHub", REPOSITORY).unwrap().module_size(4))
+                .child(
+                    QrCode::new("qr", "gpui-flowbite on GitHub", REPOSITORY)
+                        .unwrap()
+                        .module_size(4),
+                )
                 .child(muted(t).child("gpui-flowbite on GitHub")),
             C::Video => self.video(t, cx),
         }

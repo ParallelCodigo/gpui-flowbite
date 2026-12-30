@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1 — 2026-12-30
+
+- Added Flowbite Studio, a runnable example with 80 interactive previews, searchable categories, source excerpts, keyboard shortcuts and local favorites.
+- Added light and dark screenshots to the README. Studio remembers the selected theme, accent, density and language settings.
+- Fixed missing SVG icons in GPUI 0.3 by applying foreground colors directly to the controls’ symbols.
+- Added tests for the component catalog, both themes, wide and narrow layouts, quick search, dismissal, preference storage and virtual table sorting.
+
 ## 0.5.0 — 2026-12-29
 
 This release combines the customization, desktop and production-readiness milestones. See the [migration guide](docs/MIGRATION.md) for an upgrade from 0.2.1.
