@@ -386,7 +386,7 @@ impl Field {
                         .on_click(move |_, w, cx| ed.update(cx, |e, cx| e.submit(w, cx))),
                 );
             } else {
-                box_el = box_el.child(Icon::Search.svg(18.));
+                box_el = box_el.child(Icon::Search.svg(18.).text_color(rgb(t.muted)));
             }
         }
         if self.kind == Kind::Number {

@@ -72,9 +72,9 @@ enum AnyIcon {
     Custom(gpui::AnyElement),
 }
 impl AnyIcon {
-    fn at(self, size: f32) -> gpui::AnyElement {
+    fn at(self, size: f32, color: u32) -> gpui::AnyElement {
         match self {
-            Self::Symbol(i) => i.svg(size).into_any_element(),
+            Self::Symbol(i) => i.svg(size).text_color(rgb(color)).into_any_element(),
             Self::Custom(el) => el,
         }
     }
@@ -241,15 +241,21 @@ impl RenderOnce for Button {
                 .active(|s| s.opacity(0.84))
                 .on_click(move |event, window, cx| action(event, window, cx));
         }
+        // GPUI's raw SVG path checks its own foreground before issuing a draw.
+        let foreground = if self.variant == ButtonVariant::Solid {
+            c.on_solid
+        } else {
+            c.text
+        };
         if self.loading {
-            el = el.child(crate::feedback::ring(icon));
+            el = el.child(crate::feedback::ring(icon).text_color(rgb(foreground)));
         } else if let Some(item) = self.leading {
-            el = el.child(item.at(icon));
+            el = el.child(item.at(icon, foreground));
         }
         if !self.icon_only {
             el = el.child(self.label);
             if let Some(item) = self.trailing {
-                el = el.child(item.at(icon));
+                el = el.child(item.at(icon, foreground));
             }
         }
         el

@@ -240,7 +240,7 @@ impl RenderOnce for Alert {
             .py(px(12.))
             .px(px(14.))
             .text_size(px(14.))
-            .child(icon.svg(20.))
+            .child(icon.svg(20.).text_color(rgb(c.text)))
             .child(
                 div()
                     .flex_1()
@@ -269,7 +269,7 @@ impl RenderOnce for Alert {
                     .justify_center()
                     .rounded(px(6.))
                     .hover(|s| s.bg(rgb(c.border)))
-                    .child(Icon::Close.svg(16.))
+                    .child(Icon::Close.svg(16.).text_color(rgb(c.text)))
                     .on_click(move |e, w, cx| f(e, w, cx)),
                 )
             })

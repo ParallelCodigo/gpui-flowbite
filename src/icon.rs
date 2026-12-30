@@ -1,7 +1,7 @@
 //! Small vector symbols for the built-in controls. No asset provider is required.
 use gpui::{Styled, Svg, px, svg};
 
-/// A native SVG that inherits the parent's text color. Use [`Icon::svg`] to style it.
+/// A native SVG symbol. Give the returned element an explicit text color.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Icon {
     /// Add an item.
@@ -72,6 +72,8 @@ macro_rules! stroke {
 
 impl Icon {
     /// Create a square, non-shrinking SVG at the given size in logical pixels.
+    /// GPUI 0.3 paints SVG data only when the SVG itself has a color. Use
+    /// `Icon::Plus.svg(16.).text_color(gpui::rgb(theme.text))` with `gpui::Styled` in scope.
     pub fn svg(self, pixels: f32) -> Svg {
         let data = match self {
             Self::Plus => stroke!("M5 12h14M12 5v14"),

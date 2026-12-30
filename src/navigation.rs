@@ -187,7 +187,11 @@ impl RenderOnce for Breadcrumb {
             .text_color(rgb(t.muted));
         for (i, label) in self.path.into_iter().enumerate() {
             if i > 0 {
-                row = row.child(if rtl { Icon::Left } else { Icon::Right }.svg(14.));
+                row = row.child(
+                    if rtl { Icon::Left } else { Icon::Right }
+                        .svg(14.)
+                        .text_color(rgb(t.muted)),
+                );
             }
             if i + 1 == len {
                 row = row.child(
@@ -297,6 +301,7 @@ impl RenderOnce for Pagination {
                     crate::Locale::text(cx, "Previous page").to_string(),
                     if rtl { Icon::Right } else { Icon::Left }
                         .svg(16.)
+                        .text_color(rgb(t.muted))
                         .into_any_element(),
                 )
             } else if slot == end {
@@ -306,6 +311,7 @@ impl RenderOnce for Pagination {
                     crate::Locale::text(cx, "Next page").to_string(),
                     if rtl { Icon::Left } else { Icon::Right }
                         .svg(16.)
+                        .text_color(rgb(t.muted))
                         .into_any_element(),
                 )
             } else if let Some(page) = pages[slot - 1] {
@@ -428,7 +434,11 @@ impl RenderOnce for Accordion {
             .text_color(rgb(t.text))
             .when(open, |e| e.bg(rgb(t.raised)))
             .child(self.label)
-            .child(if open { Icon::Up } else { Icon::Down }.svg(16.));
+            .child(
+                if open { Icon::Up } else { Icon::Down }
+                    .svg(16.)
+                    .text_color(rgb(t.muted)),
+            );
         if let Some(handler) = self.change {
             head = interactive(head, &t)
                 .hover(|s| s.bg(rgb(t.raised)))

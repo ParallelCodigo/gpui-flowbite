@@ -196,7 +196,11 @@ impl RenderOnce for DataTable {
                 .py(px(9.))
                 .child(div().truncate().child(name))
                 .when_some(self.sort.filter(|s| s.column == j), |e, s| {
-                    e.child(if s.descending { Icon::Down } else { Icon::Up }.svg(14.))
+                    e.child(
+                        if s.descending { Icon::Down } else { Icon::Up }
+                            .svg(14.)
+                            .text_color(rgb(t.primary.text)),
+                    )
                 });
             if let Some(f) = self.order.clone() {
                 let next = Sort::toggle(self.sort, j);
@@ -421,15 +425,21 @@ impl RenderOnce for TreeView {
                     e.bg(rgb(t.primary.soft)).text_color(rgb(t.primary.text))
                 })
                 .child(div().w(px((depth * 16) as f32)))
-                .child(div().id("disclosure").child(icon.svg(16.)).when_some(
-                    expand.filter(|_| branch),
-                    |e, f| {
-                        e.cursor_pointer().on_click(move |_, w, cx| {
-                            cx.stop_propagation();
-                            f(&id, w, cx);
-                        })
-                    },
-                ))
+                .child(
+                    div()
+                        .id("disclosure")
+                        .child(icon.svg(16.).text_color(rgb(if active {
+                            t.primary.text
+                        } else {
+                            t.muted
+                        })))
+                        .when_some(expand.filter(|_| branch), |e, f| {
+                            e.cursor_pointer().on_click(move |_, w, cx| {
+                                cx.stop_propagation();
+                                f(&id, w, cx);
+                            })
+                        }),
+                )
                 .child(div().truncate().child(label));
             if select.is_some() || keys.is_some() {
                 item = interactive(item, &t)

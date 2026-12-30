@@ -458,7 +458,7 @@ impl RenderOnce for NotificationCenter {
         let name = Locale::text(cx, "Notifications");
         let header = row(cx)
             .justify_between()
-            .child(Icon::Bell.svg(16.))
+            .child(Icon::Bell.svg(16.).text_color(rgb(t.text)))
             .child(format!("{} ({})", name, self.notices.len()))
             .when_some(self.clear.filter(|_| !self.notices.is_empty()), |e, f| {
                 e.child(

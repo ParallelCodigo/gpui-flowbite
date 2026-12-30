@@ -139,7 +139,9 @@ impl Group {
                         } else {
                             t.muted
                         }))
-                        .when(past, |e| e.child(Icon::Check.svg(16.)))
+                        .when(past, |e| {
+                            e.child(Icon::Check.svg(16.).text_color(rgb(t.success.text)))
+                        })
                         .when(!past, |e| e.child((i + 1).to_string())),
                 );
                 if i > 0 {
@@ -153,7 +155,13 @@ impl Group {
                 }
             }
             if let Some(icon) = item.icon {
-                link = link.child(icon.svg(18.));
+                link = link.child(icon.svg(18.).text_color(rgb(if active {
+                    t.primary.text
+                } else if joined {
+                    t.text
+                } else {
+                    t.muted
+                })));
             }
             if item.disabled {
                 link = link

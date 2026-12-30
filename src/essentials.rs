@@ -190,7 +190,9 @@ impl RenderOnce for ColorPicker {
                 .border_color(rgb(t.track))
                 .bg(rgb(c))
                 .text_color(rgb(contrast))
-                .when(selected, |e| e.child(Icon::Check.svg(18.)));
+                .when(selected, |e| {
+                    e.child(Icon::Check.svg(18.).text_color(rgb(contrast)))
+                });
             if !self.disabled
                 && let Some(f) = self.change.clone()
             {
@@ -333,7 +335,11 @@ impl RenderOnce for TagInput {
             let values = tags.clone();
             chips = chips.child(
                 Button::new(("tag", i), tag.clone())
-                    .trailing(Icon::Close.svg(14.))
+                    .trailing(
+                        Icon::Close
+                            .svg(14.)
+                            .text_color(rgb(Theme::current(cx).neutral.text)),
+                    )
                     .size(ControlSize::Small)
                     .tone(Tone::Neutral)
                     .variant(ButtonVariant::Soft)

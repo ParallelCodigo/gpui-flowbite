@@ -1,6 +1,6 @@
 [package]
 name = "gpui-flowbite"
-version = "0.5.0"
+version = "0.5.1"
 publish = ["crates-io"]
 edition = "2024"
 description = "Flowbite-inspired native components with theme tokens and controlled interactions for GPUI"
@@ -30,6 +30,11 @@ gpui_platform = { version = "0.3.0", features = ["x11", "wayland", "font-kit"] }
 
 [[example]]
 name = "gallery"
+test = true
+required-features = ["desktop"]
+
+[[example]]
+name = "studio"
 test = true
 required-features = ["desktop"]
 

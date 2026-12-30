@@ -4,6 +4,18 @@
 
 A native Rust component library for [GPUI 0.3](https://docs.rs/gpui/0.3.0/gpui/), inspired by [Flowbite](https://flowbite.com/docs/components/buttons/). The controls use GPUI elements, platform input methods and event listeners. SVG icons are embedded. There is no webview, CSS or JavaScript runtime.
 
+## Studio showcase
+
+GPUI Flowbite Studio is an interactive showcase of the components. From a checkout with Rust and the GPUI platform prerequisites installed, run:
+
+```sh
+cargo run --locked --example studio
+```
+
+![Studio overview](https://raw.githubusercontent.com/ParallelCodigo/gpui-flowbite/main/docs/screenshots/studio-overview.png)
+
+![Studio components](https://raw.githubusercontent.com/ParallelCodigo/gpui-flowbite/main/docs/screenshots/studio-components.png)
+
 ## Which version do I need?
 
 | Version | Components | Installation |

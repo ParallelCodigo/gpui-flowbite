@@ -145,7 +145,8 @@ impl Menu {
                     (false, true) => Icon::Up,
                     (false, false) => Icon::Down,
                 }
-                .svg(if dial { 22. } else { 16. }),
+                .svg(if dial { 22. } else { 16. })
+                .text_color(rgb(if dial { t.primary.on_solid } else { t.muted })),
             )
             .child(
                 canvas(
@@ -303,14 +304,20 @@ impl Menu {
                     .px(px(11.))
                     .py(px(9.))
                     .when_some(self.icons.get(i).copied().flatten(), |e, icon| {
-                        e.child(icon.svg(17.))
+                        e.child(icon.svg(17.).text_color(rgb(if current {
+                            t.primary.text
+                        } else {
+                            t.text
+                        })))
                     })
                     .when(i == cursor, |e| {
                         e.aria_active_descendant().bg(rgb(t.raised))
                     })
                     .when(current, |e| e.text_color(rgb(t.primary.text)))
                     .child(div().min_w_0().flex_1().child(label))
-                    .when(current, |e| e.child(Icon::Check.svg(16.)))
+                    .when(current, |e| {
+                        e.child(Icon::Check.svg(16.).text_color(rgb(t.primary.text)))
+                    })
                     .cursor_pointer()
                     .hover(|s| s.bg(rgb(t.primary.soft)).text_color(rgb(t.primary.text)))
                     .on_click(move |_, w, cx| {

@@ -74,7 +74,7 @@ impl RenderOnce for Banner {
             .border_color(rgb(c.border))
             .bg(rgb(c.soft))
             .text_color(rgb(c.text))
-            .child(Icon::Info.svg(18.))
+            .child(Icon::Info.svg(18.).text_color(rgb(c.text)))
             .child(div().flex_1().min_w_0().child(self.message))
             .children(self.children)
             .when_some(self.dismiss, |e, f| e.child(close_button(f, cx)))
@@ -153,7 +153,7 @@ impl RenderOnce for Toast {
                     .rounded(px(8.))
                     .bg(rgb(c.soft))
                     .text_color(rgb(c.text))
-                    .child(icon.svg(19.)),
+                    .child(icon.svg(19.).text_color(rgb(c.text))),
             )
             .child(div().min_w_0().child(self.message))
             .children(self.action)

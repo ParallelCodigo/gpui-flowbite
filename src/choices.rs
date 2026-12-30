@@ -421,7 +421,7 @@ impl RenderOnce for ContextMenu {
                             e.bg(rgb(t.primary.soft))
                                 .text_color(rgb(t.primary.text))
                                 .aria_active_descendant()
-                                .child(Icon::Arrow.svg(14.))
+                                .child(Icon::Arrow.svg(14.).text_color(rgb(t.primary.text)))
                         })
                         .on_mouse_down(MouseButton::Left, |_, w, cx| {
                             w.prevent_default();
