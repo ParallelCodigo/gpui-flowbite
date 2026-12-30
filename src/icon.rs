@@ -34,6 +34,14 @@ pub enum Icon {
     Trash,
     /// A filled rating star.
     Star,
+    /// Folder with a raised tab.
+    Folder,
+    /// A document.
+    File,
+    /// A stack of database records.
+    Database,
+    /// A notification bell.
+    Bell,
     /// A partial ring, also used by the spinner.
     Ring,
     /// A small right arrow.
@@ -87,6 +95,12 @@ impl Icon {
             Self::Star => {
                 r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 1.4l3.3 6.8 7.6 1.1-5.5 5.3 1.3 7.5-6.7-3.6-6.7 3.6 1.3-7.5-5.5-5.3 7.6-1.1z"/></svg>"#
             }
+            Self::Folder => stroke!("M3 5h7l2 3h9v11H3z"),
+            Self::File => stroke!("M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h4"),
+            Self::Bell => stroke!("M5 17h14l-2-4V9a5 5 0 0 0-10 0v4zM10 20h4"),
+            Self::Database => stroke!(
+                "M3 6a9 3 0 1 0 18 0a9 3 0 1 0-18 0v12a9 3 0 1 0 18 0V6M3 12a9 3 0 1 0 18 0"
+            ),
             Self::Ring => stroke!("M21 12a9 9 0 1 1-9-9"),
             Self::Arrow => stroke!("M3 12h17m-7-7 7 7-7 7"),
             Self::Copy => stroke!("M8 8h12v13H8zM4 16H3V3h12v1"),

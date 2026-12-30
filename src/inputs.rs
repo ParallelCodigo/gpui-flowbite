@@ -26,7 +26,7 @@ pub enum FileSelection {
 pub struct FileInput {
     id: ElementId,
     label: SharedString,
-    caption: SharedString,
+    caption: Option<SharedString>,
     multiple: bool,
     disabled: bool,
     change: Option<Handler<FileSelection>>,
@@ -37,7 +37,7 @@ impl FileInput {
         Self {
             id: id.into(),
             label: label.into(),
-            caption: "No file selected".into(),
+            caption: None,
             multiple: false,
             disabled: false,
             change: None,
@@ -50,7 +50,7 @@ impl FileInput {
     }
     /// Supply a display name or status from the host.
     pub fn caption(mut self, caption: impl Into<SharedString>) -> Self {
-        self.caption = caption.into();
+        self.caption = Some(caption.into());
         self
     }
     /// Disable the browse button.
@@ -107,7 +107,10 @@ impl RenderOnce for FileInput {
                     .truncate()
                     .text_size(px(13.))
                     .text_color(rgb(t.muted))
-                    .child(self.caption),
+                    .child(
+                        self.caption
+                            .unwrap_or_else(|| crate::Locale::text(cx, "No file selected")),
+                    ),
             )
     }
 }

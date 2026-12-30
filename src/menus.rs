@@ -68,6 +68,7 @@ impl Menu {
 
     fn render(self, w: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = Theme::current(cx);
+        let style = crate::Appearance::current(cx);
         let mode = self.mode;
         let select = mode == Mode::Select;
         let dial = mode == Mode::Dial;
@@ -114,12 +115,12 @@ impl Menu {
                 e.aria_value(value.clone()).w_full().justify_between()
             })
             .flex()
-            .h(px(40.))
+            .h(px(style.control()))
             .items_center()
             .gap(px(10.))
             .px(px(13.))
-            .text_size(px(14.))
-            .rounded(px(8.))
+            .text_size(px(style.font()))
+            .rounded(px(style.radius.into()))
             .border_1()
             .border_color(rgb(if open { t.primary.solid } else { t.border }))
             .bg(rgb(t.surface))
@@ -164,7 +165,9 @@ impl Menu {
                 .inset_0(),
             );
         if disabled {
-            button = button.opacity(0.5).aria_description("Disabled");
+            button = button
+                .opacity(0.5)
+                .aria_description(crate::Locale::text(cx, "Disabled"));
         } else {
             let click = state.clone();
             let keys = state.clone();
@@ -258,7 +261,7 @@ impl Menu {
             .overflow_y_scroll()
             .track_scroll(&scroll)
             .text_color(rgb(t.text))
-            .text_size(px(14.))
+            .text_size(px(style.font()))
             .bg(rgb(t.surface))
             .rounded(px(10.))
             .border_1()
@@ -423,6 +426,11 @@ impl Select {
 #[derive(IntoElement)]
 pub struct Popover(Menu);
 impl Popover {
+    /// Disable the popover trigger.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.0.disabled = disabled;
+        self
+    }
     /// Add the contents of the panel with `.child(...)`.
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         Self(Menu::new(id, label, Mode::Content))

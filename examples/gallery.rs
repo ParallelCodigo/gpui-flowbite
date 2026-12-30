@@ -11,6 +11,9 @@ use gpui_flowbite::{
 
 #[path = "gallery/catalog.rs"]
 mod catalog;
+#[path = "gallery/desktop.rs"]
+mod desktop;
+mod shared;
 
 actions!(gallery, [Next, Previous]);
 
@@ -27,6 +30,7 @@ struct Gallery {
     page: usize,
     expanded: bool,
     more: catalog::Demo,
+    studio: desktop::Studio,
 }
 
 fn row() -> Div {
@@ -73,6 +77,7 @@ impl Gallery {
             page: 1,
             expanded: true,
             more: catalog::Demo::new(),
+            studio: desktop::Studio::new(cx),
         }
     }
 
@@ -250,13 +255,23 @@ impl Gallery {
             ("Breadcrumb", "Navigation"),
             ("Button", "Actions"),
             ("ButtonGroup", "Navigation"),
+            ("Calendar", "Data"),
             ("Card", "Display"),
             ("Carousel", "Navigation"),
             ("ChatBubble", "Display"),
             ("Checkbox", "Forms"),
             ("Clipboard", "Actions"),
+            ("CodeBlock", "Display"),
+            ("ColorPicker", "Forms"),
+            ("Combobox", "Forms"),
+            ("CommandPalette", "Overlays"),
+            ("ContextMenu", "Overlays"),
+            ("DataTable", "Data"),
+            ("DateRangePicker", "Data"),
             ("Datepicker", "Data"),
             ("DeviceMockup", "Display"),
+            ("Divider", "Layout"),
+            ("DockPanel", "Layout"),
             ("Drawer", "Overlays"),
             ("Dropdown", "Actions"),
             ("FileInput", "Forms"),
@@ -269,33 +284,48 @@ impl Gallery {
             ("Kbd", "Display"),
             ("ListGroup", "Navigation"),
             ("MegaMenu", "Actions"),
+            ("MenuBar", "Actions"),
             ("Modal", "Overlays"),
+            ("MultiSelect", "Forms"),
             ("Navbar", "Navigation"),
+            ("NotificationCenter", "Feedback"),
             ("NumberInput", "Forms"),
             ("Pagination", "Navigation"),
+            ("PasswordInput", "Forms"),
             ("PhoneInput", "Forms"),
             ("Popover", "Overlays"),
             ("Progress", "Feedback"),
+            ("PropertyGrid", "Data"),
             ("QrCode", "Media"),
             ("Radio", "Forms"),
             ("Range", "Forms"),
             ("Rating", "Data"),
+            ("RichTextEditor", "Forms"),
+            ("ScrollArea", "Layout"),
             ("SearchInput", "Forms"),
+            ("SegmentedControl", "Forms"),
             ("Select", "Forms"),
+            ("Separator", "Layout"),
             ("Sidebar", "Navigation"),
             ("Skeleton", "Display"),
             ("SpeedDial", "Actions"),
             ("Spinner", "Feedback"),
+            ("SplitPane", "Layout"),
+            ("StatusBar", "Feedback"),
             ("Stepper", "Navigation"),
             ("Table", "Data"),
             ("Tabs", "Navigation"),
+            ("TagInput", "Forms"),
             ("Textarea", "Forms"),
             ("Timeline", "Display"),
             ("Timepicker", "Forms"),
             ("Toast", "Feedback"),
             ("Toggle", "Forms"),
+            ("Toolbar", "Actions"),
             ("Tooltip", "Overlays"),
+            ("TreeView", "Data"),
             ("Video", "Media"),
+            ("VirtualList", "Data"),
         ];
         let mut table =
             Table::new("components", ["Component", "Category", "Availability"]).striped();
@@ -337,6 +367,8 @@ impl Render for Gallery {
             2 => self.navigation(wide, cx),
             3 => self.messages(wide, cx),
             4 => self.media(wide, t, cx),
+            6 => self.extras(wide, cx),
+            7 => self.desktop(cx),
             _ => self.data(cx),
         };
         div()
@@ -393,6 +425,8 @@ impl Render for Gallery {
                                     "Feedback",
                                     "Media",
                                     "Index",
+                                    "More controls",
+                                    "Desktop",
                                 ],
                                 self.tab,
                             )

@@ -49,8 +49,8 @@ impl Banner {
     }
 }
 
-fn close_button(handler: Handler<ClickEvent>) -> Button {
-    Button::icon_only("dismiss", "Dismiss", Icon::Close)
+fn close_button(handler: Handler<ClickEvent>, cx: &App) -> Button {
+    Button::icon_only("dismiss", crate::Locale::text(cx, "Dismiss"), Icon::Close)
         .variant(ButtonVariant::Ghost)
         .tone(Tone::Neutral)
         .size(ControlSize::Small)
@@ -77,7 +77,7 @@ impl RenderOnce for Banner {
             .child(Icon::Info.svg(18.))
             .child(div().flex_1().min_w_0().child(self.message))
             .children(self.children)
-            .when_some(self.dismiss, |e, f| e.child(close_button(f)))
+            .when_some(self.dismiss, |e, f| e.child(close_button(f, cx)))
     }
 }
 
@@ -157,7 +157,7 @@ impl RenderOnce for Toast {
             )
             .child(div().min_w_0().child(self.message))
             .children(self.action)
-            .when_some(self.dismiss, |e, f| e.child(close_button(f)))
+            .when_some(self.dismiss, |e, f| e.child(close_button(f, cx)))
     }
 }
 
@@ -223,7 +223,7 @@ impl RenderOnce for Indicator {
 pub struct Clipboard {
     id: ElementId,
     text: SharedString,
-    label: SharedString,
+    label: Option<SharedString>,
     copied: Option<Handler<ClickEvent>>,
 }
 impl Clipboard {
@@ -232,13 +232,13 @@ impl Clipboard {
         Self {
             id: id.into(),
             text: text.into(),
-            label: "Copy".into(),
+            label: None,
             copied: None,
         }
     }
     /// Change the button label.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
-        self.label = label.into();
+        self.label = Some(label.into());
         self
     }
     /// Run a callback after submitting the clipboard write, for example to show a toast.
@@ -248,17 +248,21 @@ impl Clipboard {
     }
 }
 impl RenderOnce for Clipboard {
-    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        Button::new(self.id, self.label)
-            .size(ControlSize::Small)
-            .variant(ButtonVariant::Soft)
-            .icon(Icon::Copy)
-            .on_click(move |e, w, cx| {
-                cx.write_to_clipboard(ClipboardItem::new_string(self.text.to_string()));
-                if let Some(f) = &self.copied {
-                    f(e, w, cx);
-                }
-            })
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        Button::new(
+            self.id,
+            self.label
+                .unwrap_or_else(|| crate::Locale::text(cx, "Copy")),
+        )
+        .size(ControlSize::Small)
+        .variant(ButtonVariant::Soft)
+        .icon(Icon::Copy)
+        .on_click(move |e, w, cx| {
+            cx.write_to_clipboard(ClipboardItem::new_string(self.text.to_string()));
+            if let Some(f) = &self.copied {
+                f(e, w, cx);
+            }
+        })
     }
 }
 

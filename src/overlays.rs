@@ -110,7 +110,7 @@ impl Layer {
                             .child(self.title),
                     )
                     .child(
-                        Button::icon_only("close", "Close", Icon::Close)
+                        Button::icon_only("close", crate::Locale::text(cx, "Close"), Icon::Close)
                             .tone(Tone::Neutral)
                             .variant(ButtonVariant::Ghost)
                             .size(ControlSize::Small)

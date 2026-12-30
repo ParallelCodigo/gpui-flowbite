@@ -8,8 +8,9 @@ use unicode_segmentation::UnicodeSegmentation;
 #[must_use]
 pub struct Card {
     children: Vec<AnyElement>,
-    padding: f32,
-    gap: f32,
+    padding: Option<f32>,
+    gap: Option<f32>,
+    appearance: Option<crate::Appearance>,
     shadow: bool,
 }
 impl Default for Card {
@@ -22,19 +23,25 @@ impl Card {
     pub fn new() -> Self {
         Self {
             children: Vec::new(),
-            padding: 20.,
-            gap: 14.,
+            padding: None,
+            gap: None,
+            appearance: None,
             shadow: false,
         }
     }
+    /// Use local metrics and palette on the card surface.
+    pub fn appearance(mut self, style: crate::Appearance) -> Self {
+        self.appearance = Some(style);
+        self
+    }
     /// Set inner padding in logical pixels.
     pub fn padding(mut self, pixels: f32) -> Self {
-        self.padding = pixels.max(0.);
+        self.padding = Some(pixels.max(0.));
         self
     }
     /// Set the vertical space between children in pixels.
     pub fn gap(mut self, pixels: f32) -> Self {
-        self.gap = pixels.max(0.);
+        self.gap = Some(pixels.max(0.));
         self
     }
     /// Add a small elevation shadow.
@@ -50,20 +57,25 @@ impl ParentElement for Card {
 }
 impl RenderOnce for Card {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let t = Theme::current(cx);
+        let style = self
+            .appearance
+            .unwrap_or_else(|| crate::Appearance::current(cx));
+        let t = style.theme(cx);
         div()
             .w_full()
             .min_w_0()
             .flex()
             .flex_col()
-            .gap(px(self.gap))
-            .p(px(self.padding))
-            .rounded(px(12.))
+            .gap(px(self.gap.unwrap_or(6. + f32::from(style.gap))))
+            .p(px(self.padding.unwrap_or(style.padding.into())))
+            .text_size(px(style.font()))
+            .when_some(style.font_family, |e, name| e.font_family(name))
+            .rounded(px(f32::from(style.radius) * 1.5))
             .border_1()
             .border_color(rgb(t.border))
             .bg(rgb(t.surface))
             .text_color(rgb(t.text))
-            .when(self.shadow, |el| el.shadow_sm())
+            .when(style.shadow || self.shadow, |el| el.shadow_sm())
             .children(self.children)
     }
 }

@@ -1,7 +1,7 @@
 //! Selection offsets in the editor are UTF-8 byte indices. Only the platform
 //! input protocol uses UTF-16 code units. The painted lines also serve hit testing.
 use super::{Field, Kind, Numeric};
-use crate::{Theme, controls::Handler};
+use crate::{Appearance, controls::Handler};
 use gpui::{
     Bounds, ClipboardItem, ContentMask, Context, EntityInputHandler, FocusHandle, KeyDownEvent,
     MouseDownEvent, Pixels, Point, SharedString, TextAlign, TextInputAction,
@@ -41,6 +41,11 @@ struct Line {
 pub(super) struct Editor {
     focus: FocusHandle,
     kind: Kind,
+    appearance: Option<Appearance>,
+    // One byte boundary per displayed bullet, followed by the end of the source string.
+    mask: Vec<usize>,
+    #[cfg(feature = "desktop")]
+    rich: Option<super::rich::Binding>,
     text: SharedString,
     hint: SharedString,
     label: SharedString,
@@ -61,6 +66,14 @@ pub(super) struct Editor {
 impl Editor {
     pub(super) fn new(field: &Field, w: &mut Window, cx: &mut Context<Self>) -> Self {
         let focus = cx.focus_handle().tab_stop(true);
+        if field.autofocus && !field.disabled {
+            let first = focus.clone();
+            w.defer(cx, move |w, cx| {
+                if first.is_rendered(w) {
+                    w.focus(&first, cx);
+                }
+            });
+        }
         cx.on_focus(&focus, w, |ed: &mut Self, _, cx| {
             ed.reveal = true;
             cx.notify();
@@ -76,6 +89,10 @@ impl Editor {
         Self {
             focus,
             kind: field.kind,
+            appearance: field.appearance,
+            mask: Vec::new(),
+            #[cfg(feature = "desktop")]
+            rich: field.rich.clone(),
             text: field.value.clone(),
             hint: SharedString::default(),
             label: field.label.clone(),
@@ -98,9 +115,14 @@ impl Editor {
         self.hint = field.placeholder.clone();
         self.label = field.label.clone();
         self.kind = field.kind;
+        self.appearance = field.appearance;
         self.disabled = field.disabled;
         self.number = field.number;
         self.change = field.change.clone();
+        #[cfg(feature = "desktop")]
+        {
+            self.rich = field.rich.clone();
+        }
         self.submit = field.submit.clone();
         // A parent echo of an accepted edit must preserve the current IME marked range.
         if self.text != field.value {
@@ -117,6 +139,38 @@ impl Editor {
             self.marked = None;
         }
         self.focus.clone()
+    }
+
+    fn editable(&self) -> bool {
+        if self.disabled {
+            return false;
+        }
+        #[cfg(feature = "desktop")]
+        if let Some(rich) = &self.rich {
+            return rich.change.is_some();
+        }
+        self.change.is_some()
+    }
+
+    #[cfg(feature = "desktop")]
+    pub(super) fn format_selection(
+        &mut self,
+        format: super::Format,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.editable() || self.marked.is_some() {
+            return;
+        }
+        let range = self.selection();
+        w.focus(&self.focus, cx);
+        if let Some(rich) = &mut self.rich
+            && rich.value.toggle(range, format)
+            && let Some(change) = &rich.change
+        {
+            change(&rich.value, w, cx);
+            cx.notify();
+        }
     }
 
     fn selection(&self) -> Range<usize> {
@@ -162,7 +216,7 @@ impl Editor {
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.disabled || self.change.is_none() {
+        if !self.editable() {
             return;
         }
         let mut inserted = inserted.replace("\r\n", "\n").replace('\r', "\n");
@@ -171,7 +225,7 @@ impl Editor {
         }
         let mut next = self.text.to_string();
         let start = range.start;
-        next.replace_range(range, &inserted);
+        next.replace_range(range.clone(), &inserted);
         if !self.accepts(&next) {
             return;
         }
@@ -187,6 +241,13 @@ impl Editor {
         let modified = next != self.text.as_ref();
         if modified {
             self.text = next.into();
+            #[cfg(feature = "desktop")]
+            if let Some(rich) = &mut self.rich {
+                rich.value.replace(range, inserted.len(), self.text.clone());
+                if let Some(change) = &rich.change {
+                    change(&rich.value, w, cx);
+                }
+            }
             w.notify_text_input_changed(&self.focus);
         }
         self.selection_changed(w, cx);
@@ -258,10 +319,20 @@ impl Editor {
         let range = self.selection();
         let key = event.keystroke.key.as_str();
         match key {
+            #[cfg(feature = "desktop")]
+            "b" | "i" | "u" if shortcut && self.rich.is_some() => {
+                let format = match key {
+                    "b" => super::Format::Bold,
+                    "i" => super::Format::Italic,
+                    _ => super::Format::Underline,
+                };
+                self.format_selection(format, w, cx);
+            }
             "a" if shortcut => {
                 self.anchor = 0;
                 self.select(self.text.len(), true, w, cx);
             }
+            "c" | "x" if shortcut && self.kind == Kind::Password => {}
             "c" | "x" if shortcut => {
                 if !range.is_empty() {
                     cx.write_to_clipboard(ClipboardItem::new_string(
@@ -371,7 +442,30 @@ impl Editor {
         }
     }
 
+    // The layout engine uses UTF-8 offsets in the displayed string. Our editing API
+    // works in the original string even if a whole grapheme is shown as one bullet.
+    fn displayed_index(&self, index: usize) -> usize {
+        if self.mask.is_empty() {
+            index
+        } else {
+            self.mask
+                .partition_point(|b| *b < index)
+                .min(self.mask.len() - 1)
+                * '•'.len_utf8()
+        }
+    }
+    fn source_index(&self, index: usize) -> usize {
+        if self.mask.is_empty() {
+            index
+        } else {
+            self.mask
+                .get(index / '•'.len_utf8())
+                .copied()
+                .unwrap_or(self.text.len())
+        }
+    }
     fn position(&self, index: usize) -> Option<Point<Pixels>> {
+        let index = self.displayed_index(index);
         let row = self.lines.iter().rev().find(|r| r.start <= index)?;
         let local = row
             .text
@@ -391,13 +485,20 @@ impl Editor {
             .closest_index_for_position(p - row.origin, line_height())
             .unwrap_or_else(|i| i);
         self.text
-            .floor_char_boundary((row.start + column).min(self.text.len()))
+            .floor_char_boundary(self.source_index(row.start + column).min(self.text.len()))
     }
 
     pub(super) fn paint(&mut self, bounds: Bounds<Pixels>, w: &mut Window, cx: &mut Context<Self>) {
         let focused = !self.disabled && self.focus.is_focused(w);
-        let theme = Theme::current(cx);
-        let display = if !self.text.is_empty() {
+        let style = self.appearance.unwrap_or_else(|| Appearance::current(cx));
+        let theme = style.theme(cx);
+        self.mask.clear();
+        let display = if self.kind == Kind::Password && !self.text.is_empty() {
+            self.mask
+                .extend(self.text.grapheme_indices(true).map(|(i, _)| i));
+            self.mask.push(self.text.len());
+            SharedString::from("•".repeat(self.mask.len() - 1))
+        } else if !self.text.is_empty() {
             self.text.clone()
         } else if self.kind == Kind::Floating && !focused {
             self.label.clone()
@@ -411,8 +512,10 @@ impl Editor {
         };
         let select = if focused { self.selection() } else { 0..0 };
         let marked = self.marked.clone().unwrap_or(0..0);
+        let select = self.displayed_index(select.start)..self.displayed_index(select.end);
+        let marked = self.displayed_index(marked.start)..self.displayed_index(marked.end);
         // Decorations share the exact glyph layout used to compute IME and pointer positions.
-        let mut edges = [
+        let edges = [
             0,
             select.start,
             select.end,
@@ -420,31 +523,68 @@ impl Editor {
             marked.end,
             display.len(),
         ];
+        #[cfg(feature = "desktop")]
+        let mut edges = Vec::from(edges);
+        #[cfg(not(feature = "desktop"))]
+        let mut edges = edges;
+        // Only start a new shaping run where formatting changes. Equal adjacent styles coalesce.
+        #[cfg(feature = "desktop")]
+        if let Some(rich) = &self.rich {
+            edges.extend(
+                rich.value
+                    .flags
+                    .windows(2)
+                    .enumerate()
+                    .filter_map(|(i, v)| (v[0] != v[1]).then_some(i + 1)),
+            );
+        }
         edges.sort_unstable();
         let font = w.text_style().font();
         let runs = edges
             .windows(2)
             .filter(|p| p[0] != p[1])
-            .map(|p| TextRun {
-                len: p[1] - p[0],
-                font: font.clone(),
-                color: rgb(color).into(),
-                background_color: select
-                    .contains(&p[0])
-                    .then(|| rgb(theme.primary.soft).into()),
-                underline: marked.contains(&p[0]).then(|| UnderlineStyle {
-                    thickness: px(1.),
-                    color: Some(rgb(theme.primary.text).into()),
-                    wavy: false,
-                }),
-                strikethrough: None,
+            .map(|p| {
+                let run = TextRun {
+                    len: p[1] - p[0],
+                    font: font.clone(),
+                    color: rgb(color).into(),
+                    background_color: select
+                        .contains(&p[0])
+                        .then(|| rgb(theme.primary.soft).into()),
+                    underline: marked.contains(&p[0]).then(|| UnderlineStyle {
+                        thickness: px(1.),
+                        color: Some(rgb(theme.primary.text).into()),
+                        wavy: false,
+                    }),
+                    strikethrough: None,
+                };
+                #[cfg(feature = "desktop")]
+                let mut run = run;
+                #[cfg(feature = "desktop")]
+                if let Some(rich) = &self.rich {
+                    use super::Format;
+                    if rich.value.has(p[0], Format::Bold) {
+                        run.font.weight = gpui::FontWeight::BOLD;
+                    }
+                    if rich.value.has(p[0], Format::Italic) {
+                        run.font.style = gpui::FontStyle::Italic;
+                    }
+                    if rich.value.has(p[0], Format::Underline) && run.underline.is_none() {
+                        run.underline = Some(UnderlineStyle {
+                            thickness: px(1.),
+                            color: None,
+                            wavy: false,
+                        });
+                    }
+                }
+                run
             })
             .collect::<Vec<_>>();
         let height = line_height();
         let wrap = (self.kind == Kind::Multi).then_some(bounds.size.width.max(px(1.)));
         let shaped = w
             .text_system()
-            .shape_text(display, px(14.), &runs, wrap, None)
+            .shape_text(display, px(style.font()), &runs, wrap, None)
             .unwrap_or_default();
         let mut origin = bounds.origin;
         let mut start = 0;
@@ -518,6 +658,10 @@ impl EntityInputHandler for Editor {
     ) -> Option<String> {
         let r = byte_range(&self.text, range);
         *adjusted = Some(utf16(&self.text, r.clone()));
+        // Platform callers count UTF-16 units. Do not return a secret via surrounding-text queries.
+        if self.kind == Kind::Password {
+            return Some("•".repeat(self.text[r].encode_utf16().count()));
+        }
         Some(self.text[r].to_string())
     }
     fn selected_text_range(
@@ -603,21 +747,26 @@ impl EntityInputHandler for Editor {
         Some(self.text.encode_utf16().count())
     }
     fn accepts_text_input(&self, _: &mut Window, _: &mut Context<Self>) -> bool {
-        !self.disabled && self.change.is_some()
+        self.editable()
     }
     fn text_input_configuration(
         &mut self,
         _: &mut Window,
         _: &mut Context<Self>,
     ) -> TextInputConfiguration {
-        TextInputConfiguration {
+        let mut config = TextInputConfiguration {
             input_action: match self.kind {
                 Kind::Multi => TextInputAction::Enter,
                 Kind::Search => TextInputAction::Search,
                 _ => TextInputAction::Done,
             },
             ..Default::default()
+        };
+        if self.kind == Kind::Password {
+            config.suggestions = false;
+            config.autocorrect = false;
         }
+        config
     }
 }
 
@@ -627,6 +776,27 @@ mod tests {
     use crate::{InputField, NumberInput, PhoneInput};
     use gpui::{AppContext, TestAppContext};
 
+    #[gpui::test]
+    fn password_masks_surrounding_text_and_preserves_utf16_offsets(cx: &mut TestAppContext) {
+        cx.add_empty_window().update(|w, cx| {
+            let field = crate::PasswordInput::new("secret", "Password", "A😀é")
+                .on_change(|_, _, _| {})
+                .0;
+            let ed = cx.new(|cx| Editor::new(&field, w, cx));
+            ed.update(cx, |e, cx| {
+                e.sync(&field);
+                let mut adjusted = None;
+                let surrounding = e.text_for_range(0..4, &mut adjusted, w, cx).unwrap();
+                assert_eq!(surrounding, "••••");
+                assert_eq!(adjusted, Some(0..4));
+                let config = e.text_input_configuration(w, cx);
+                assert!(!config.autocorrect && !config.suggestions);
+                e.replace_text_in_range(Some(1..3), "🪴", w, cx);
+                assert_eq!(e.text.as_ref(), "A🪴é");
+                assert_eq!(e.text_length_utf16(w, cx), Some(4));
+            });
+        });
+    }
     #[gpui::test]
     fn ime_replaces_composition_using_utf16(cx: &mut TestAppContext) {
         cx.add_empty_window().update(|w, cx| {

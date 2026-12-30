@@ -1,7 +1,14 @@
 //! Text controls share one editor and the platform input method.
 mod editor;
+#[cfg(feature = "desktop")]
+mod rich;
+#[cfg(feature = "desktop")]
+pub use rich::{Format, RichText, RichTextEditor};
 
-use crate::{Button, ButtonVariant, ControlSize, Icon, Select, Theme, controls::Handler};
+use crate::{
+    Appearance, Button, ButtonVariant, ControlSize, Icon, Locale, Select, Validator,
+    controls::Handler,
+};
 use editor::Editor;
 use gpui::{
     App, CursorStyle, ElementId, ElementInputHandler, MouseButton, MouseMoveEvent, Role,
@@ -12,6 +19,7 @@ use std::rc::Rc;
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Text,
+    Password,
     Search,
     Number,
     Phone,
@@ -23,6 +31,7 @@ impl Kind {
     fn role(self) -> Role {
         match self {
             Self::Text | Self::Floating => Role::TextInput,
+            Self::Password => Role::PasswordInput,
             Self::Search => Role::SearchInput,
             Self::Number => Role::NumberInput,
             Self::Phone => Role::PhoneNumberInput,
@@ -45,6 +54,10 @@ struct Field {
     placeholder: SharedString,
     error: Option<SharedString>,
     kind: Kind,
+    appearance: Option<Appearance>,
+    autofocus: bool,
+    #[cfg(feature = "desktop")]
+    rich: Option<rich::Binding>,
     rows: u8,
     disabled: bool,
     number: Numeric,
@@ -72,6 +85,10 @@ macro_rules! field {
                     label: label.into(),
                     value: value.into(),
                     kind: Kind::$kind,
+                    appearance: None,
+                    autofocus: false,
+                    #[cfg(feature = "desktop")]
+                    rich: None,
                     placeholder: SharedString::default(),
                     error: None,
                     disabled: false,
@@ -85,6 +102,21 @@ macro_rules! field {
                     submit: None,
                     codes: None,
                 })
+            }
+            /// Set metrics and colors on this field only.
+            pub fn appearance(mut self, style: Appearance) -> Self {
+                self.0.appearance = Some(style);
+                self
+            }
+            /// Request focus when the editor first mounts.
+            pub fn autofocus(mut self, enabled: bool) -> Self {
+                self.0.autofocus = enabled;
+                self
+            }
+            /// Display the first validation error for the supplied value. The host still controls submission.
+            pub fn validate(mut self, validator: &Validator) -> Self {
+                self.0.error = validator.check(&self.0.value);
+                self
             }
             /// Hint shown while the field is empty.
             pub fn placeholder(mut self, hint: impl Into<SharedString>) -> Self {
@@ -125,6 +157,11 @@ macro_rules! field {
         }
     };
 }
+field!(
+    PasswordInput,
+    Password,
+    "A single-line masked field. Copy and cut are disabled. The host owns the unmasked value in memory."
+);
 field!(
     InputField,
     Text,
@@ -204,12 +241,34 @@ impl PhoneInput {
 
 impl Field {
     fn render(self, w: &mut Window, cx: &mut App) -> impl IntoElement {
-        let t = Theme::current(cx);
+        let style = self.appearance.unwrap_or_else(|| Appearance::current(cx));
+        let t = style.theme(cx);
         let editor = w.use_keyed_state((self.id.clone(), "editor"), cx, |w, cx| {
             Editor::new(&self, w, cx)
         });
         let focus = editor.update(cx, |ed, _| ed.sync(&self));
         let disabled = self.disabled;
+        #[cfg(feature = "desktop")]
+        let tools = self.rich.as_ref().map(|rich| {
+            let mut tools = crate::essentials::row(cx).flex_wrap();
+            for (label, format) in [
+                ("Bold", Format::Bold),
+                ("Italic", Format::Italic),
+                ("Underline", Format::Underline),
+            ] {
+                let target = editor.clone();
+                tools = tools.child(
+                    Button::new(label, Locale::text(cx, label))
+                        .size(ControlSize::Small)
+                        .variant(ButtonVariant::Soft)
+                        .disabled(disabled || rich.change.is_none())
+                        .on_click(move |_, w, cx| {
+                            target.update(cx, |e, cx| e.format_selection(format, w, cx))
+                        }),
+                );
+            }
+            tools
+        });
         let focused = !disabled && focus.is_focused(w);
         let floating = self.kind == Kind::Floating;
         let lifted = focused || !self.value.is_empty();
@@ -233,11 +292,13 @@ impl Field {
             .id("text")
             .flex_1()
             .min_w_0()
-            .py(px(9.))
+            .py(px(((style.control() - 22.) / 2.).max(5.)))
             .overflow_hidden()
             .role(self.kind.role())
             .aria_label(self.label.clone())
-            .aria_value(self.value.clone())
+            .when(self.kind != Kind::Password, |e| {
+                e.aria_value(self.value.clone())
+            })
             .aria_placeholder(self.placeholder.clone())
             .when_some(self.error.clone(), |d, e| d.aria_description(e))
             .child(
@@ -298,8 +359,8 @@ impl Field {
                 });
             }
         }
-        let action = |id, label, icon| {
-            Button::icon_only(id, label, icon)
+        let action = |id, label: &str, icon| {
+            Button::icon_only(id, Locale::text(cx, label), icon)
                 .size(ControlSize::Small)
                 .variant(ButtonVariant::Ghost)
                 .disabled(disabled)
@@ -312,7 +373,7 @@ impl Field {
             .items_center()
             .gap(px(6.))
             .px(px(10.))
-            .rounded(px(8.))
+            .rounded(px(style.radius.into()))
             .border_1()
             .border_color(rgb(border))
             .bg(rgb(t.surface))
@@ -364,41 +425,45 @@ impl Field {
                     .child(self.label.clone()),
             );
         }
-        div()
+        let root = div()
             .id(self.id)
             .flex()
             .flex_col()
             .gap(px(6.))
             .min_w_0()
             .w_full()
-            .text_size(px(14.))
+            .text_size(px(style.font()))
+            .when_some(style.font_family, |e, name| e.font_family(name))
+            .when(Locale::is_rtl(cx), |e| e.text_right())
             .text_color(rgb(t.text))
             .when(disabled, |d| d.opacity(0.5))
             .when(floating, |d| d.pt(px(10.)))
-            .when(!floating, |d| d.child(self.label))
-            .child(
+            .when(!floating, |d| d.child(self.label));
+        #[cfg(feature = "desktop")]
+        let root = root.children(tools);
+        root.child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .min_w_0()
+                .when_some(self.codes, |d, codes| {
+                    d.child(
+                        div()
+                            .w(px(112.))
+                            .flex_none()
+                            .child(codes.disabled(disabled)),
+                    )
+                })
+                .child(box_el),
+        )
+        .when_some(self.error, |d, e| {
+            d.child(
                 div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .min_w_0()
-                    .when_some(self.codes, |d, codes| {
-                        d.child(
-                            div()
-                                .w(px(112.))
-                                .flex_none()
-                                .child(codes.disabled(disabled)),
-                        )
-                    })
-                    .child(box_el),
+                    .text_size(px(12.))
+                    .text_color(rgb(t.danger.text))
+                    .child(e),
             )
-            .when_some(self.error, |d, e| {
-                d.child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(rgb(t.danger.text))
-                        .child(e),
-                )
-            })
+        })
     }
 }

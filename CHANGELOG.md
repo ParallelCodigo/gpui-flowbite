@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0 — 2026-12-29
+
+This release combines the customization, desktop and production-readiness milestones. See the [migration guide](docs/MIGRATION.md) for an upgrade from 0.2.1.
+
+- Added ten core components for layout, color selection, password entry, segmented choices, contextual actions, filtering, tags and multiple selection.
+- Added fifteen components under the default `desktop` feature. These include virtual lists and data tables, tree navigation, resizable and docked panels, command palettes, menu and status bars, toolbars, notifications, property inspectors, calendar events, date intervals, formatted text and code listings.
+- Added `Appearance` for shared metrics and local overrides, `Locale` for common labels and directional groups, and `Validator` for reusable field checks.
+- Added `Bell`, `Database`, `File` and `Folder` icons. Update exhaustive matches on `Icon` when upgrading.
+- Expanded the gallery to eight tabs and added three runnable examples with generated sample data.
+- Added headless interaction, keyboard, Unicode, scene and layout checks along with a 100,000-row workload and cross-platform CI.
+
 ## 0.2.1 — 2026-12-28
 
 - Fixed initial focus in modals and drawers so Escape works immediately after opening.

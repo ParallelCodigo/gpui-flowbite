@@ -1,6 +1,6 @@
 [package]
 name = "gpui-flowbite"
-version = "0.2.1"
+version = "0.5.0"
 publish = ["crates-io"]
 edition = "2024"
 description = "Flowbite-inspired native components with theme tokens and controlled interactions for GPUI"
@@ -9,10 +9,11 @@ repository = "https://github.com/ParallelCodigo/gpui-flowbite"
 readme = "README.md"
 keywords = ["gpui", "flowbite", "components", "desktop", "ui"]
 categories = ["gui"]
-include = ["/src/**", "/examples/**", "/README.md", "/CHANGELOG.md", "/LICENSE", "/Cargo.toml", "/Cargo.lock"]
+include = ["/src/**", "/examples/**", "/benches/**", "/docs/**", "/README.md", "/CHANGELOG.md", "/LICENSE", "/Cargo.toml", "/Cargo.lock"]
 
 [features]
-default = []
+default = ["desktop"]
+desktop = []
 video = ["dep:alhazen-core", "dep:image"]
 
 [dependencies]
@@ -30,3 +31,21 @@ gpui_platform = { version = "0.3.0", features = ["x11", "wayland", "font-kit"] }
 [[example]]
 name = "gallery"
 test = true
+required-features = ["desktop"]
+
+[[bench]]
+name = "virtual_list"
+harness = false
+required-features = ["desktop"]
+
+[[example]]
+name = "database_manager"
+required-features = ["desktop"]
+
+[[example]]
+name = "file_explorer"
+required-features = ["desktop"]
+
+[[example]]
+name = "admin_dashboard"
+required-features = ["desktop"]

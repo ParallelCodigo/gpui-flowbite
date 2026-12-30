@@ -211,14 +211,18 @@ impl RenderOnce for Video {
             } else {
                 ("Play", Icon::Play, VideoAction::Play)
             };
-            let scrubber = Range::new("timeline", "Playhead", self.position.as_secs_f64())
-                .limits(0., self.duration.as_secs_f64())
-                .step(0.1)
-                .disabled(!self.seekable || self.duration.is_zero())
-                .on_change(move |value, w, cx| {
-                    let pos = Duration::try_from_secs_f64(*value).unwrap_or(self.duration);
-                    seek(&VideoAction::Seek(pos.min(self.duration)), w, cx);
-                });
+            let scrubber = Range::new(
+                "timeline",
+                crate::Locale::text(cx, "Playhead"),
+                self.position.as_secs_f64(),
+            )
+            .limits(0., self.duration.as_secs_f64())
+            .step(0.1)
+            .disabled(!self.seekable || self.duration.is_zero())
+            .on_change(move |value, w, cx| {
+                let pos = Duration::try_from_secs_f64(*value).unwrap_or(self.duration);
+                seek(&VideoAction::Seek(pos.min(self.duration)), w, cx);
+            });
             root = root.child(
                 div()
                     .flex()
@@ -227,7 +231,7 @@ impl RenderOnce for Video {
                     .p(px(8.))
                     .text_size(px(12.))
                     .child(
-                        Button::icon_only("play", label, icon)
+                        Button::icon_only("play", crate::Locale::text(cx, label), icon)
                             .pill()
                             .size(ControlSize::Small)
                             .on_click(move |_, w, cx| toggle(&action, w, cx)),
@@ -236,11 +240,14 @@ impl RenderOnce for Video {
                     .child(div().flex_1().min_w_0().child(scrubber))
                     .child(timestamp(self.duration))
                     .child(
-                        Button::new("mute", if self.muted { "Unmute" } else { "Mute" })
-                            .size(ControlSize::Small)
-                            .tone(Tone::Neutral)
-                            .variant(ButtonVariant::Ghost)
-                            .on_click(move |_, w, cx| f(&VideoAction::Mute(!self.muted), w, cx)),
+                        Button::new(
+                            "mute",
+                            crate::Locale::text(cx, if self.muted { "Unmute" } else { "Mute" }),
+                        )
+                        .size(ControlSize::Small)
+                        .tone(Tone::Neutral)
+                        .variant(ButtonVariant::Ghost)
+                        .on_click(move |_, w, cx| f(&VideoAction::Mute(!self.muted), w, cx)),
                     ),
             );
         }

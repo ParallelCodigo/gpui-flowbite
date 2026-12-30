@@ -14,6 +14,7 @@ use std::rc::Rc;
 pub struct Tabs {
     id: ElementId,
     labels: Vec<SharedString>,
+    segmented: bool,
     selected: usize,
     change: Option<Handler<usize>>,
 }
@@ -29,6 +30,7 @@ impl Tabs {
         Self {
             id: id.into(),
             labels,
+            segmented: false,
             selected,
             change: None,
         }
@@ -43,14 +45,22 @@ impl Tabs {
 impl RenderOnce for Tabs {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = Theme::current(cx);
+        let rtl = crate::Locale::is_rtl(cx);
+        let style = crate::Appearance::current(cx);
         let count = self.labels.len();
         let selected = self.selected;
         let mut tabs = div()
             .id(self.id.clone())
             .role(Role::TabList)
             .flex()
+            .when(rtl, |e| e.flex_row_reverse())
             .gap(px(4.))
-            .border_b_1()
+            .when(!self.segmented, |e| e.border_b_1())
+            .when(self.segmented, |e| {
+                e.bg(rgb(t.raised))
+                    .rounded(px(style.radius.into()))
+                    .p(px(3.))
+            })
             .border_color(rgb(t.border))
             .text_size(px(14.))
             .font_weight(FontWeight::SEMIBOLD);
@@ -75,7 +85,12 @@ impl RenderOnce for Tabs {
                 .aria_selected(active)
                 .px(px(14.))
                 .py(px(10.))
-                .border_b_2()
+                .when(!self.segmented, |e| e.border_b_2())
+                .when(self.segmented, |e| {
+                    e.py(px(6.))
+                        .rounded(px(style.radius.saturating_sub(2).into()))
+                        .when(active, |e| e.bg(rgb(t.surface)).shadow_sm())
+                })
                 .border_color(rgb(if active { t.primary.solid } else { t.border }))
                 .text_color(rgb(if active { t.primary.text } else { t.muted }))
                 .child(label);
@@ -94,7 +109,12 @@ impl RenderOnce for Tabs {
                         if event.keystroke.modifiers.modified() {
                             return;
                         }
-                        let index = match event.keystroke.key.as_str() {
+                        let key = match (rtl, event.keystroke.key.as_str()) {
+                            (true, "left") => "right",
+                            (true, "right") => "left",
+                            (_, key) => key,
+                        };
+                        let index = match key {
                             "left" => {
                                 if i == 0 {
                                     count - 1
@@ -153,11 +173,13 @@ impl RenderOnce for Breadcrumb {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = Theme::current(cx);
         let len = self.path.len();
+        let rtl = crate::Locale::is_rtl(cx);
         let mut row = div()
             .id(self.id)
             .role(Role::Navigation)
-            .aria_label("Breadcrumb")
+            .aria_label(crate::Locale::text(cx, "Breadcrumb"))
             .flex()
+            .when(rtl, |e| e.flex_row_reverse())
             .flex_wrap()
             .items_center()
             .gap(px(9.))
@@ -165,7 +187,7 @@ impl RenderOnce for Breadcrumb {
             .text_color(rgb(t.muted));
         for (i, label) in self.path.into_iter().enumerate() {
             if i > 0 {
-                row = row.child(Icon::Right.svg(14.));
+                row = row.child(if rtl { Icon::Left } else { Icon::Right }.svg(14.));
             }
             if i + 1 == len {
                 row = row.child(
@@ -252,11 +274,13 @@ impl Pagination {
 impl RenderOnce for Pagination {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = Theme::current(cx);
+        let rtl = crate::Locale::is_rtl(cx);
         let mut row = div()
             .id(self.id.clone())
             .role(Role::Navigation)
-            .aria_label("Pagination")
+            .aria_label(crate::Locale::text(cx, "Pagination"))
             .flex()
+            .when(rtl, |e| e.flex_row_reverse())
             .items_center()
             .text_size(px(14.))
             .text_color(rgb(t.muted));
@@ -270,21 +294,25 @@ impl RenderOnce for Pagination {
                 (
                     ElementId::from("prev"),
                     self.current.saturating_sub(1),
-                    "Previous page".to_owned(),
-                    Icon::Left.svg(16.).into_any_element(),
+                    crate::Locale::text(cx, "Previous page").to_string(),
+                    if rtl { Icon::Right } else { Icon::Left }
+                        .svg(16.)
+                        .into_any_element(),
                 )
             } else if slot == end {
                 (
                     ElementId::from("next"),
                     self.current.saturating_add(1),
-                    "Next page".to_owned(),
-                    Icon::Right.svg(16.).into_any_element(),
+                    crate::Locale::text(cx, "Next page").to_string(),
+                    if rtl { Icon::Left } else { Icon::Right }
+                        .svg(16.)
+                        .into_any_element(),
                 )
             } else if let Some(page) = pages[slot - 1] {
                 (
                     ElementId::from(("page", page)),
                     page,
-                    format!("Page {page}"),
+                    format!("{} {page}", crate::Locale::text(cx, "Page")),
                     page.to_string().into_any_element(),
                 )
             } else {
@@ -321,14 +349,19 @@ impl RenderOnce for Pagination {
                 .border_r_1()
                 .border_color(rgb(t.border))
                 .bg(rgb(t.surface))
-                .when(slot == 0, |el| el.border_l_1().rounded_l(px(8.)))
-                .when(slot == end, |el| el.rounded_r(px(8.)))
+                .when(slot == if rtl { end } else { 0 }, |el| {
+                    el.border_l_1().rounded_l(px(8.))
+                })
+                .when(slot == if rtl { 0 } else { end }, |el| el.rounded_r(px(8.)))
                 .when(active, |el| {
                     el.bg(rgb(t.primary.soft))
                         .text_color(rgb(t.primary.text))
                         .font_weight(FontWeight::SEMIBOLD)
                 })
-                .when(disabled, |el| el.opacity(0.45).aria_description("Disabled"))
+                .when(disabled, |el| {
+                    el.opacity(0.45)
+                        .aria_description(crate::Locale::text(cx, "Disabled"))
+                })
                 .child(content);
             if !active
                 && !disabled
@@ -423,5 +456,47 @@ impl RenderOnce for Accordion {
                         .children(self.children),
                 )
             })
+    }
+}
+
+/// A single-choice strip with roving focus, Home, End and wrapping arrow keys.
+#[derive(IntoElement)]
+pub struct SegmentedControl {
+    tabs: Tabs,
+    disabled: bool,
+}
+impl SegmentedControl {
+    /// Select one segment by zero-based index.
+    pub fn new(
+        id: impl Into<ElementId>,
+        labels: impl IntoIterator<Item = impl Into<SharedString>>,
+        selected: usize,
+    ) -> Self {
+        let mut tabs = Tabs::new(id, labels, selected);
+        tabs.segmented = true;
+        Self {
+            tabs,
+            disabled: false,
+        }
+    }
+    /// Disable interaction across the entire group.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+    /// Receive the proposed segment index.
+    pub fn on_change(mut self, f: impl Fn(&usize, &mut Window, &mut App) + 'static) -> Self {
+        self.tabs = self.tabs.on_change(f);
+        self
+    }
+}
+impl RenderOnce for SegmentedControl {
+    fn render(mut self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        if self.disabled {
+            self.tabs.change = None;
+        }
+        div()
+            .when(self.disabled, |e| e.opacity(0.5))
+            .child(self.tabs)
     }
 }

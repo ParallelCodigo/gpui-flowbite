@@ -1,5 +1,5 @@
 //! Controls use native GPUI click synthesis for pointer, Enter and Space activation.
-use crate::{Icon, Theme, Tone};
+use crate::{Appearance, Icon, Locale, Theme, Tone};
 use gpui::{
     App, BoxShadow, ClickEvent, Div, ElementId, FontWeight, Role, SharedString, Stateful, Toggled,
     Window, div, prelude::*, px, rgb,
@@ -62,6 +62,7 @@ pub struct Button {
     leading: Option<AnyIcon>,
     trailing: Option<AnyIcon>,
     icon_only: bool,
+    appearance: Option<Appearance>,
     action: Option<Handler<ClickEvent>>,
 }
 
@@ -94,6 +95,7 @@ impl Button {
             leading: None,
             trailing: None,
             icon_only: false,
+            appearance: None,
             action: None,
         }
     }
@@ -106,6 +108,11 @@ impl Button {
         }
     }
 
+    /// Override palette, typography and metrics for this button only.
+    pub fn appearance(mut self, style: Appearance) -> Self {
+        self.appearance = Some(style);
+        self
+    }
     /// Set the semantic color.
     pub fn tone(mut self, tone: Tone) -> Self {
         self.tone = tone;
@@ -163,27 +170,35 @@ impl Button {
 
 impl RenderOnce for Button {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let theme = Theme::current(cx);
+        let style = self.appearance.unwrap_or_else(|| Appearance::current(cx));
+        let theme = style.theme(cx);
         let c = theme.swatch(self.tone);
         let (height, padding, font, icon) = match self.size {
             ControlSize::Small => (32., 12., 13., 16.),
             ControlSize::Medium => (40., 16., 14., 18.),
             ControlSize::Large => (48., 20., 16., 20.),
         };
+        let height = height + style.control() - 40.;
+        let font = font + style.font() - 14.;
         let mut el = div()
             .id(self.id)
             .role(Role::Button)
             .aria_label(self.label.clone())
             .flex()
             .flex_none()
-            .gap(px(8.))
+            .gap(px(style.gap.into()))
+            .when_some(style.font_family, |e, name| e.font_family(name))
+            .when(style.shadow && self.variant == ButtonVariant::Solid, |e| {
+                e.shadow_sm()
+            })
+            .when(Locale::is_rtl(cx), |e| e.flex_row_reverse())
             .justify_center()
             .items_center()
             .h(px(height))
             .whitespace_nowrap()
             .text_size(px(font))
             .font_weight(FontWeight::SEMIBOLD)
-            .rounded(px(8.))
+            .rounded(px(style.radius.into()))
             .when(self.pill, |el| el.rounded_full())
             .when(self.icon_only, |el| el.w(px(height)))
             .when(!self.icon_only, |el| el.px(px(padding)));
@@ -216,7 +231,10 @@ impl RenderOnce for Button {
         if self.disabled || self.loading {
             el = el
                 .opacity(if self.loading { 0.8 } else { 0.48 })
-                .aria_description(if self.loading { "Loading" } else { "Disabled" });
+                .aria_description(Locale::text(
+                    cx,
+                    if self.loading { "Loading" } else { "Disabled" },
+                ));
         } else if let Some(action) = self.action {
             el = interactive(el, &theme)
                 .hover(|s| s.bg(rgb(hover)))
@@ -292,7 +310,7 @@ macro_rules! choice {
         }
         impl RenderOnce for $name {
             fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-                self.0.render(Role::$role, Theme::current(cx))
+                self.0.render(Role::$role, cx)
             }
         }
     };
@@ -315,7 +333,9 @@ choice!(
 );
 
 impl Choice {
-    fn render(self, role: Role, t: Theme) -> Stateful<Div> {
+    fn render(self, role: Role, cx: &App) -> Stateful<Div> {
+        let style = Appearance::current(cx);
+        let t = style.theme(cx);
         let c = t.swatch(self.tone);
         let mut el = div()
             .id(self.id)
@@ -329,8 +349,9 @@ impl Choice {
             .rounded(px(4.))
             .flex()
             .items_center()
-            .gap(px(10.))
-            .text_size(px(14.))
+            .when(Locale::is_rtl(cx), |e| e.flex_row_reverse())
+            .gap(px(f32::from(style.gap) + 2.))
+            .text_size(px(style.font()))
             .text_color(rgb(t.text))
             .font_weight(FontWeight::MEDIUM);
         let checked = self.checked;
@@ -373,7 +394,9 @@ impl Choice {
                 }),
         };
         if self.disabled {
-            el = el.opacity(0.48).aria_description("Disabled");
+            el = el
+                .opacity(0.48)
+                .aria_description(crate::Locale::text(cx, "Disabled"));
         } else if let Some(handler) = self.change {
             el = interactive(el, &t)
                 .hover(|s| s.text_color(rgb(c.text)))

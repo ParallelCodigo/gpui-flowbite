@@ -32,7 +32,9 @@ struct Group {
     heading: Option<SharedString>,
 }
 impl Group {
-    fn build(self, layout: Layout, t: Theme) -> impl IntoElement {
+    fn build(self, layout: Layout, cx: &App) -> impl IntoElement {
+        let style = crate::Appearance::current(cx);
+        let t = style.theme(cx);
         let vertical = matches!(layout, Layout::List | Layout::Side);
         let joined = matches!(layout, Layout::List | Layout::Buttons);
         let count = self.items.len();
@@ -47,11 +49,14 @@ impl Group {
             .flex()
             .bg(rgb(t.surface))
             .text_color(rgb(t.text))
-            .text_size(px(14.))
+            .text_size(px(style.font()))
             .font_weight(FontWeight::MEDIUM)
             .when(layout != Layout::Buttons, |e| e.w_full())
             .when(vertical, |e| e.flex_col())
             .when(!vertical, |e| e.items_center())
+            .when(!vertical && crate::Locale::is_rtl(cx), |e| {
+                e.flex_row_reverse()
+            })
             .when(joined, |e| {
                 e.rounded(px(9.)).border_1().border_color(rgb(t.border))
             })
@@ -151,7 +156,9 @@ impl Group {
                 link = link.child(icon.svg(18.));
             }
             if item.disabled {
-                link = link.opacity(0.45).aria_description("Disabled");
+                link = link
+                    .opacity(0.45)
+                    .aria_description(crate::Locale::text(cx, "Disabled"));
             } else if let Some(f) = self.change.clone() {
                 link = interactive(link, &t)
                     .hover(|s| s.bg(rgb(if active { t.primary.soft } else { t.raised })))
@@ -216,7 +223,7 @@ macro_rules! navigation {
         }
         impl RenderOnce for $name {
             fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-                self.0.build(Layout::$style, Theme::current(cx))
+                self.0.build(Layout::$style, cx)
             }
         }
     };
@@ -306,12 +313,13 @@ impl ParentElement for Carousel {
 impl RenderOnce for Carousel {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = Theme::current(cx);
+        let rtl = crate::Locale::is_rtl(cx);
         let n = self.slides.len();
         let index = self.index.min(n.saturating_sub(1));
         let mut root = div()
             .id(self.id)
             .role(Role::Region)
-            .aria_label("Slideshow")
+            .aria_label(crate::Locale::text(cx, "Slideshow"))
             .flex()
             .flex_col()
             .gap(px(10.))
@@ -323,7 +331,12 @@ impl RenderOnce for Carousel {
             div()
                 .id(("slide", index))
                 .role(Role::Group)
-                .aria_label(format!("Slide {} of {n}", index + 1))
+                .aria_label(format!(
+                    "{} {} {} {n}",
+                    crate::Locale::text(cx, "Slide"),
+                    index + 1,
+                    crate::Locale::text(cx, "of")
+                ))
                 .w_full()
                 .overflow_hidden()
                 .rounded(px(12.))
@@ -348,7 +361,7 @@ impl RenderOnce for Carousel {
         };
         let arrow = |name: &'static str, icon: Icon, target: usize| {
             let f = handler.clone();
-            Button::icon_only(name, name, icon)
+            Button::icon_only(name, crate::Locale::text(cx, name), icon)
                 .variant(ButtonVariant::Outline)
                 .tone(Tone::Neutral)
                 .pill()
@@ -362,7 +375,11 @@ impl RenderOnce for Carousel {
                     div()
                         .id(("dot", i))
                         .role(Role::Button)
-                        .aria_label(format!("Show slide {}", i + 1))
+                        .aria_label(format!(
+                            "{} {}",
+                            crate::Locale::text(cx, "Show slide"),
+                            i + 1
+                        ))
                         .aria_selected(i == index)
                         .p(px(6.))
                         .rounded_full(),
@@ -386,17 +403,38 @@ impl RenderOnce for Carousel {
                 .flex()
                 .items_center()
                 .justify_between()
-                .child(arrow("Previous", Icon::Left, previous))
+                .when(rtl, |e| e.flex_row_reverse())
+                .child(arrow(
+                    "Previous",
+                    if rtl { Icon::Right } else { Icon::Left },
+                    previous,
+                ))
                 .child(indicators)
-                .child(arrow("Next", Icon::Right, next)),
+                .child(arrow(
+                    "Next",
+                    if rtl { Icon::Left } else { Icon::Right },
+                    next,
+                )),
         )
         .on_key_down(move |ev, w, cx| {
             if ev.keystroke.modifiers.modified() {
                 return;
             }
             let target = match ev.keystroke.key.as_str() {
-                "left" => previous,
-                "right" => next,
+                "left" => {
+                    if rtl {
+                        next
+                    } else {
+                        previous
+                    }
+                }
+                "right" => {
+                    if rtl {
+                        previous
+                    } else {
+                        next
+                    }
+                }
                 _ => return,
             };
             cx.stop_propagation();

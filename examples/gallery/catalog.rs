@@ -553,7 +553,7 @@ mod tests {
         for (width, theme) in [(1024., Theme::light()), (560., Theme::dark())] {
             cx.simulate_resize(size(px(width), px(820.)));
             cx.update(|_, cx| theme.install(cx));
-            for tab in 0..6 {
+            for tab in 0..8 {
                 view.update(cx, |v, cx| v.select_tab(tab, cx));
                 cx.run_until_parked();
                 assert_eq!(view.read_with(cx, |v, _| v.tab), tab);
@@ -566,11 +566,37 @@ mod tests {
                             "gallery-2",
                             "gallery-3",
                             "gallery-4",
-                            "gallery-5"
+                            "gallery-5",
+                            "gallery-6",
+                            "gallery-7"
                         ][tab]
                     )
                     .is_some()
                 );
+            }
+        }
+    }
+
+    #[gpui::test]
+    fn desktop_examples_and_index(cx: &mut TestAppContext) {
+        let (view, cx) = cx.add_window_view(Gallery::new);
+        for (width, theme) in [(530., Theme::light()), (1080., Theme::dark())] {
+            cx.simulate_resize(size(px(width), px(820.)));
+            cx.update(|_, cx| theme.install(cx));
+            for i in 0..3 {
+                view.update(cx, |v, cx| {
+                    v.studio.example = i;
+                    v.select_tab(7, cx);
+                });
+                cx.run_until_parked();
+                assert_eq!(view.read_with(cx, |v, _| v.studio.example), i);
+            }
+            for page in 1..=8 {
+                view.update(cx, |v, cx| {
+                    v.page = page;
+                    v.select_tab(5, cx);
+                });
+                cx.run_until_parked();
             }
         }
     }

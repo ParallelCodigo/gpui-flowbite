@@ -259,7 +259,7 @@ impl RenderOnce for Alert {
                         div()
                             .id("close")
                             .role(Role::Button)
-                            .aria_label("Dismiss alert"),
+                            .aria_label(crate::Locale::text(cx, "Dismiss alert")),
                         &theme,
                     )
                     .flex()

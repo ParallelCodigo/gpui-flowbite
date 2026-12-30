@@ -1,0 +1,63 @@
+name: Desktop checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_INCREMENTAL: "0"
+  RUSTDOCFLAGS: "-D warnings"
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux platform libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential clang cmake libclang-dev pkg-config libasound2-dev libfontconfig1-dev libfreetype6-dev libwayland-dev libx11-xcb-dev libxcb1-dev libxcb-xkb-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libxkbcommon-x11-dev libvulkan-dev libzstd-dev libssl-dev nasm ffmpeg
+      - name: Stable Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup override set stable
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Test default components and gallery
+        run: cargo test --locked
+      - name: Build the three desktop examples
+        run: cargo build --locked --examples
+      - name: Test the smaller feature set
+        run: cargo test --locked --no-default-features
+      - name: Check public documentation
+        run: cargo doc --locked --no-deps
+      - name: Lint examples, tests, library and benchmark
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Verify video and optional features
+        if: runner.os == 'Linux'
+        run: |
+          ffmpeg -loglevel error -f lavfi -i color=blue:size=96x64:rate=12:duration=3 -c:v libx264 -pix_fmt yuv420p -g 12 -an "$RUNNER_TEMP/clip.mp4"
+          GPUI_FLOWBITE_VIDEO_FIXTURE="$RUNNER_TEMP/clip.mp4" cargo test --locked --all-features -- --include-ignored
+      - name: Track virtual list performance
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test --locked --bench virtual_list | tee row-counts.txt
+          cat row-counts.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: virtual-list-${{ runner.os }}
+          path: row-counts.txt
+          retention-days: 30
