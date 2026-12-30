@@ -1,6 +1,6 @@
 [package]
 name = "gpui-flowbite"
-version = "0.5.1"
+version = "0.5.2"
 publish = ["crates-io"]
 edition = "2024"
 description = "Flowbite-inspired native components with theme tokens and controlled interactions for GPUI"

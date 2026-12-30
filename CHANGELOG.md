@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.2 — 2026-12-30
+
+- Expanded the Studio quick start with keyboard shortcuts, direct component launch options and local video instructions.
+- Replaced both bundled screenshots with full windows showing the category sidebar and theme switch.
+- Formatted the QR code example to pass the repository formatting check. The public API is unchanged.
+
 ## 0.5.1 — 2026-12-30
 
 - Added Flowbite Studio, a runnable example with 80 interactive previews, searchable categories, source excerpts, keyboard shortcuts and local favorites.

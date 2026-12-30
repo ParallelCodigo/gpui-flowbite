@@ -1,6 +1,6 @@
 # gpui-flowbite
 
-**80 native components** for desktop Rust apps, including a virtualized data table, tree navigation, controlled forms and rich text. [API documentation](https://docs.rs/gpui-flowbite/0.5.1/gpui_flowbite/) · [Migration guide](docs/MIGRATION.md) · [Performance checks](docs/PERFORMANCE.md)
+**80 native components** for desktop Rust apps, including a virtualized data table, tree navigation, controlled forms and rich text. [API documentation](https://docs.rs/gpui-flowbite/0.5.2/gpui_flowbite/) · [Migration guide](docs/MIGRATION.md) · [Performance checks](docs/PERFORMANCE.md)
 
 A native Rust component library for [GPUI 0.3](https://docs.rs/gpui/0.3.0/gpui/), inspired by [Flowbite](https://flowbite.com/docs/components/buttons/). The controls use GPUI elements, platform input methods and event listeners. SVG icons are embedded. There is no webview, CSS or JavaScript runtime.
 
@@ -40,15 +40,15 @@ cargo run --locked --example studio --features video -- --component=Video
 | --- | ---: | --- |
 | [0.1.0](https://github.com/ParallelCodigo/gpui-flowbite/tree/61fbbd38c83f95160a514f6a8a9215a055e00106) | 18 | [crates.io](https://crates.io/crates/gpui-flowbite/0.1.0) with `gpui-flowbite = "=0.1.0"` |
 | 0.2.1 | 55 | `gpui-flowbite = "0.2.1"` with optional local video playback. |
-| 0.5.1 | 80 | `gpui-flowbite = "0.5.1"` includes the desktop tools. |
-| 0.5.1 core | 65 | `gpui-flowbite = { version = "0.5.1", default-features = false }` |
+| 0.5.2 | 80 | `gpui-flowbite = "0.5.2"` includes the desktop tools. |
+| 0.5.2 core | 65 | `gpui-flowbite = { version = "0.5.2", default-features = false }` |
 
 To use the registry release, add these dependencies to your Cargo manifest.
 
 ```toml
 [dependencies]
 gpui = "0.3.0"
-gpui-flowbite = "0.5.1"
+gpui-flowbite = "0.5.2"
 ```
 
 For a local checkout beside your app, use `gpui-flowbite = { path = "../gpui-flowbite" }`. An existing GPUI app can keep its platform setup. For a standalone desktop app, see the [gallery entry point](examples/gallery.rs) and the `gpui_platform` dev dependency in [Cargo.toml](Cargo.toml).
